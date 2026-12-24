@@ -1,5 +1,10 @@
+
 pipeline {
     agent any
+
+    environment {
+        NODE = 'C:\\Program Files\\nodejs\\node.exe'
+    }
 
     stages {
 
@@ -9,33 +14,59 @@ pipeline {
             }
         }
 
-        stage('Deploy to EC2') {
-    steps {
-        bat '''
-        echo =========================================
-        echo Deploying Student Management to EC2
-        echo =========================================
+        stage('Check Environment') {
+            steps {
+                bat '''
+                echo Checking development tools...
+                "%NODE%" --version
+                "C:\\Program Files\\Git\\cmd\\git.exe" --version
+                '''
+            }
+        }
 
-        "C:\\Program Files\\Git\\usr\\bin\\scp.exe" ^
-        -o StrictHostKeyChecking=no ^
-        -i "C:\\Jenkins\\Keys\\student-management-key.pem" ^
-        -r * ec2-user@52.205.214.136:/home/ec2-user/student-management
+        stage('Validate Project Files') {
+            steps {
+                bat '''
+                echo Checking required project files...
 
-        "C:\\Program Files\\Git\\usr\\bin\\ssh.exe" ^
-        -o StrictHostKeyChecking=no ^
-        -i "C:\\Jenkins\\Keys\\student-management-key.pem" ^
-        ec2-user@52.205.214.136 "echo Deployment completed successfully"
-        '''
-    }
-}
+                if not exist index.html exit /b 1
+                if not exist style.css exit /b 1
+                if not exist script.js exit /b 1
+                if not exist firebase.js exit /b 1
+
+                echo All required files exist.
+                '''
+            }
+        }
+
+        stage('JavaScript Syntax Tests') {
+            steps {
+                bat '''
+                "%NODE%" --check script.js
+                if errorlevel 1 exit /b 1
+
+                "%NODE%" --check firebase.js
+                if errorlevel 1 exit /b 1
+
+                echo JavaScript syntax tests passed.
+                '''
+            }
+        }
+
+        stage('Deployment') {
+            steps {
+                echo 'Tests passed. Ready for Vercel deployment configuration.'
+            }
+        }
     }
 
     post {
         success {
-            echo 'Deployment Successful!'
+            echo 'CI pipeline completed successfully!'
         }
+
         failure {
-            echo 'Deployment Failed!'
+            echo 'CI pipeline failed. Check the console output.'
         }
     }
 }
